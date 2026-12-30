@@ -1,0 +1,33 @@
+name: Reference model and RTL tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Python reference-model tests
+        run: python -m unittest discover -s tb/unit -p 'test_*.py' -v
+      - name: Install RTL simulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+      - name: RTL unit and system tests
+        run: python scripts/run_rtl_tests.py
+      - name: Show simulation logs
+        if: always()
+        run: |
+          if [ -d out/tests ]; then
+            find out/tests -name '*.log' -type f -print -exec cat {} \;
+          fi

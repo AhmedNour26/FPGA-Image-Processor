@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Generated simulation and Vivado working files
+/out/
+/.Xil/
+*.jou
+*.log
+*.str
+*.wdb
+*.vcd
+*.vvp
+*.pb
+*.rpx
+*.dcp
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+xsim.dir/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*
+
+# build/ deliberately stays tracked: submitted bitstream and reports.
