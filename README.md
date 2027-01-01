@@ -1,12 +1,20 @@
 # FPGA Image Processing Accelerator
 
-A Verilog image processor for the **Digilent Genesys 2**, with a Python GUI for loading images, selecting an operation, and checking the FPGA response against a software reference model.
+A Genesys 2 processes a 64 × 64 grayscale frame in **28,673 to 61,441 clock cycles** across eight operations. The Python GUI checks every output pixel, all 16 histogram bins and the cycle count against a reference model.
 
-Built for **ECEN423: Digital System Design, Nile University — Fall 2026**, project idea **10**, group **10**.
+[Hardware video](media/DSD-Project_test.mp4) · [Sobel board capture](media/test_hardware/sobel.png) · [Frame walkthrough](docs/FRAME.md) · [Project report](report.pdf) · [Board guide](docs/USER_GUIDE.md)
 
-[Project report](report.pdf) · [Hardware demonstration](media/DSD-Project_test.mp4) · [Higher-quality video](https://drive.google.com/drive/folders/1CzLjZHINOnQe8oPEB-iBVMVa8nvj8Owj?usp=sharing) · [Board controls and protocol](docs/USER_GUIDE.md)
+![Python reference model showing the demo input, Sobel output and histogram](docs/sobel-reference.svg)
 
-![Hardware demonstration: Sobel operation](media/test_hardware/sobel.png)
+The figure uses the [bundled test image](GUI/demo_images/all_operations_test.bmp) and [Python model](GUI/golden_model.py). For the recorded board response, skip to **00:58** in the video or open Figure 25 on page 24 of the report. A [higher-quality recording](https://drive.google.com/drive/folders/1CzLjZHINOnQe8oPEB-iBVMVa8nvj8Owj?usp=sharing) is also linked by the team.
+
+**What limits throughput?** Sobel takes about 307 µs at 200 MHz. Moving the request and reply over UART takes at least 714 ms at 115200 baud. For this interface, reducing data transfer time offers a much larger improvement than accelerating the filter alone.
+
+## Team and contribution
+
+Nile University · ECEN423 Digital System Design · Fall 2026 · Group 10, project 10
+
+Ahmed Nour designed the [14-state controller](src/control/main_ctrl_fsm.v) and [image datapath](src/control/img_datapath.v), including the control signals, command sequencing and timeout handling. His verification work covered the [controller](tb/unit/tb_main_ctrl_fsm.v), [datapath](tb/unit/tb_img_datapath.v) and [system scenarios](tb/system/tb_system_top.v). The [team report](report.pdf) lists individual responsibilities on page 27.
 
 ## What it does
 
@@ -27,20 +35,25 @@ Spatial operations replicate edge pixels at image boundaries. LFSR XOR demonstra
 
 ## Architecture
 
-```mermaid
+~~~mermaid
 flowchart LR
-    PC[Python GUI and reference model] <-->|UART| UART[UART RX / TX]
-    UART <--> DP[Datapath]
-    CTRL[14-state one-hot controller] -->|Control| DP
-    DP -->|Status| CTRL
-    DP <--> MEM[Input and output BRAM]
-    DP <--> ENG[Pixel ALU / Sobel / blur / mean]
-    DP <--> STATS[Histogram and cycle counter]
-    BOARD[Buttons and switches] --> DP
-    CTRL --> LED[LED display pages]
-```
+    Host[Python GUI] -->|4098 bytes| RX[UART RX]
+    RX --> In[Input BRAM]
+    In --> Window[Pixel or 3 × 3 window]
+    Window --> Op[Compute result]
+    Window --> Mean[Frame mean]
+    Mean --> Op
+    Op --> Out[Output BRAM]
+    Op --> Hist[16 histogram bins]
+    Out --> TX[UART TX]
+    Hist --> TX
+    Count[Cycle counter] --> TX
+    TX -->|4132 bytes| Host
+~~~
 
-The design uses one 200 MHz clock domain. Slower events use clock enables; the simulation core is separate from the Genesys 2 differential-clock wrapper.
+The [core](src/top/fpga_img_accel_core.v) connects the controller and datapath in one 200 MHz clock domain. The controller waits for each window and computation to finish, then writes the result to output memory and increments its histogram bin on the same edge. Separate memories let the board reuse the original input when a local operation is selected.
+
+[Trace a Sobel frame through the controller](docs/FRAME.md) for state transitions, cycle accounting and timeout recovery.
 
 ## Run the GUI
 
@@ -136,5 +149,4 @@ out/       Local generated projects and test output (ignored)
 
 ## License and acknowledgments
 
-The repository includes an [MIT license](LICENSE). ECEN423 supplied helper material for clock enables, button conditioning, LFSR, and the Genesys 2 clock input. See the report for course references. The team should confirm redistribution terms for reused course material before a public release; the repository license does not override third-party terms.
-
+The repository includes an [MIT license](LICENSE). ECEN423 supplied helper material for clock enables, button conditioning, LFSR, and the Genesys 2 clock input. See the report for course references. Third-party materials remain subject to their respective terms.
